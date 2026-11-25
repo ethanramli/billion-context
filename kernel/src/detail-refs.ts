@@ -25,15 +25,19 @@ const PATTERNS: RegExp[] = [
 ];
 const USER_NUMBER = /\b\d{3,}\b/g;
 const MAX_LEN = 120;
+const TOKEN = /[^\s"'`,;()[\]{}<>]{1,200}/g;
 
 export function extractDetails(text: string, isUser = false): string[] {
   const hits: { at: number; v: string }[] = [];
   const patterns = isUser ? [...PATTERNS, USER_NUMBER] : PATTERNS;
-  for (const re of patterns)
-    for (const m of text.matchAll(re)) {
-      const v = m[0].replace(/[.:;)]+$/, "");
-      if (v.length >= 3 && v.length <= MAX_LEN) hits.push({ at: m.index, v });
-    }
+  // Match per bounded token: the path and KEY=value patterns backtrack
+  // quadratically over one long unbroken run (a 400K-char filler took minutes).
+  for (const tok of text.matchAll(TOKEN))
+    for (const re of patterns)
+      for (const m of tok[0].matchAll(re)) {
+        const v = m[0].replace(/[.:;)]+$/, "");
+        if (v.length >= 3 && v.length <= MAX_LEN) hits.push({ at: tok.index + m.index, v });
+      }
   hits.sort((a, b) => a.at - b.at || b.v.length - a.v.length);
   const out = new Set<string>();
   let end = -1;

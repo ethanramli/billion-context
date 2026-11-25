@@ -164,3 +164,11 @@ test("acp_rewrite keeps the DETAIL REFS the old summary carried; same body is a 
   assert.equal(ok.ok, true);
   assert.deepEqual(detailsOf(r.state.blocks[0]!.summary), ["DB_HOST=10.4.2.17"], "dropped value carried, value now in body not repeated");
 });
+
+test("extractDetails stays linear on a long unbroken run (preflight 420K filler hung)", () => {
+  const t0 = performance.now();
+  extractDetails("FILLER_".repeat(60000) + " a.b.c-d.".repeat(20000));
+  const ms = performance.now() - t0;
+  assert.ok(ms < 5000, `took ${ms.toFixed(0)}ms`);
+  assert.deepEqual(extractDetails('{"url":"https://x.io/a","f":"src/a.ts:3","k":"DB_PORT=5432"}'), ["https://x.io/a", "src/a.ts:3", "DB_PORT=5432"]);
+});
