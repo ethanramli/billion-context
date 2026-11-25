@@ -433,7 +433,7 @@ mitm: { enabled: false, domains: [] },
     try {
         for (let i = 1; i <= 4; i++) {
             // u2 carries a sentinel: the fold must remove it from the forwarded view
-            history.push({ role: "user", content: i === 2 ? `t2 SENTINEL_FOLD_GONE ${big}` : `t${i} ${big}` });
+            history.push({ role: "user", content: i === 2 ? `t2 SentinelFoldGone ${big}` : `t${i} ${big}` });
             const r = await post();
             assert.ok(r.includes('"prompt_tokens":100'), `turn ${i} must report the raw usage (no fold yet): ${r}`);
             history.push({ role: "assistant", content: "ok" });
@@ -456,7 +456,7 @@ mitm: { enabled: false, domains: [] },
         assert.ok(m, `turn 6 usage chunk missing: ${r3}`);
         assert.equal(Number(m[1]), 100, `host-facing prompt_tokens must be the provider-measured post-fold value — no baseline backfill (#660): ${r3}`);
         assert.ok(upstreamBodies.length >= 7, `expected 7 upstream requests (turn5 has a compress round-trip), got ${upstreamBodies.length}`);
-        assert.ok(!upstreamBodies[6]!.includes("SENTINEL_FOLD_GONE"), "turn-6 upstream body must not carry the folded u2 content — fold must have happened");
+        assert.ok(!upstreamBodies[6]!.includes("SentinelFoldGone"), "turn-6 upstream body must not carry the folded u2 content — fold must have happened");
     } finally {
         await new Promise<void>((resolve, reject) => proxy.close((e) => (e ? reject(e) : resolve())));
         await new Promise<void>((resolve, reject) => relay.close((e) => (e ? reject(e) : resolve())));
@@ -524,7 +524,7 @@ mitm: { enabled: false, domains: [] },
     const history: AnthropicMessage[] = [];
     for (let i = 1; i <= 2; i++) {
         history.push({ role: "user", content: `turn-${i}-marker question: ${headFiller}` });
-        history.push({ role: "assistant", content: `turn-${i}-marker ${i === 1 ? "SENTINEL_FOLD_GONE " : ""}answer: ${headFiller}` });
+        history.push({ role: "assistant", content: `turn-${i}-marker ${i === 1 ? "SentinelFoldGone " : ""}answer: ${headFiller}` });
     }
     for (let i = 3; i <= 5; i++) {
         history.push({ role: "user", content: `turn-${i} padding question: ${tailFiller}` });
@@ -580,7 +580,7 @@ mitm: { enabled: false, domains: [] },
         // The fold must have happened upstream (sentinel gone) — otherwise
         // this would pass vacuously with no credit to suppress.
         assert.equal(upstreamBodies.length, 2);
-        assert.ok(!upstreamBodies[1]!.includes("SENTINEL_FOLD_GONE"), "post-fold upstream body must not carry the folded head content");
+        assert.ok(!upstreamBodies[1]!.includes("SentinelFoldGone"), "post-fold upstream body must not carry the folded head content");
         assert.equal(inputTokensOf(r2), 100, "pi plugin mode must report the folded request's own usage verbatim (#590)");
     } finally {
         await new Promise<void>((resolve, reject) => proxy.close((e) => (e ? reject(e) : resolve())));
@@ -648,7 +648,7 @@ mitm: { enabled: false, domains: [] },
     const history: AnthropicMessage[] = [];
     for (let i = 1; i <= 2; i++) {
         history.push({ role: "user", content: `turn-${i}-marker question: ${headFiller}` });
-        history.push({ role: "assistant", content: `turn-${i}-marker ${i === 1 ? "SENTINEL_FOLD_GONE " : ""}answer: ${headFiller}` });
+        history.push({ role: "assistant", content: `turn-${i}-marker ${i === 1 ? "SentinelFoldGone " : ""}answer: ${headFiller}` });
     }
     for (let i = 3; i <= 5; i++) {
         history.push({ role: "user", content: `turn-${i} padding question: ${tailFiller}` });
@@ -702,7 +702,7 @@ mitm: { enabled: false, domains: [] },
             { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_omp_1", content: toolJson.result }] },
         ]);
         assert.equal(upstreamBodies.length, 2);
-        assert.ok(!upstreamBodies[1]!.includes("SENTINEL_FOLD_GONE"), "post-fold upstream body must not carry the folded head content");
+        assert.ok(!upstreamBodies[1]!.includes("SentinelFoldGone"), "post-fold upstream body must not carry the folded head content");
         assert.equal(inputTokensOf(r2), 100, "omp plugin mode must report the folded request's own usage verbatim (#623)");
     } finally {
         await new Promise<void>((resolve, reject) => proxy.close((e) => (e ? reject(e) : resolve())));
@@ -752,7 +752,7 @@ function zcodeConversation(): Array<{ role: string; content: string }> {
     const history: Array<{ role: string; content: string }> = [];
     for (let i = 1; i <= 2; i++) {
         history.push({ role: "user", content: `turn-${i}-marker question: ${headFiller}` });
-        history.push({ role: "assistant", content: `turn-${i}-marker ${i === 1 ? "SENTINEL_FOLD_GONE " : ""}answer: ${headFiller}` });
+        history.push({ role: "assistant", content: `turn-${i}-marker ${i === 1 ? "SentinelFoldGone " : ""}answer: ${headFiller}` });
     }
     for (let i = 3; i <= 5; i++) {
         history.push({ role: "user", content: `turn-${i} padding question: ${tailFiller}` });
@@ -844,7 +844,7 @@ async function setupZCodeCompressedSession(h: { bodies: string[]; url: string })
     const s = listSessions().find((x) => x.meta.label === ZCODE_CONV_648);
     assert.ok(s, "session exists");
     assert.ok((s!.state.blocks ?? []).some((b) => b.active), "setup created an active block (real fold)");
-    assert.ok(h.bodies[0]!.includes("SENTINEL_FOLD_GONE"), "setup forwarded the unfolded head (sentinel present)");
+    assert.ok(h.bodies[0]!.includes("SentinelFoldGone"), "setup forwarded the unfolded head (sentinel present)");
     return h.bodies.length;
 }
 
@@ -859,7 +859,7 @@ test("#648/#660: ZCode (anthropic wire, plain proxy client) reports folded usage
         assert.equal(r2.status, 200);
         const raw = await r2.text();
         assert.equal(h.bodies.length, afterSetup + 1, "post-fold turn forwarded to upstream exactly once");
-        assert.ok(!h.bodies[h.bodies.length - 1]!.includes("SENTINEL_FOLD_GONE"), "post-fold upstream body must not carry the folded head content");
+        assert.ok(!h.bodies[h.bodies.length - 1]!.includes("SentinelFoldGone"), "post-fold upstream body must not carry the folded head content");
         assert.equal(zcodeInputTokensOf(raw), 1000, "host usage must be the folded request's own provider-measured value — no baseline backfill (#648/#660)");
     });
 });
@@ -899,7 +899,7 @@ function compressFcEvents(callId: string): string {
 function codexConversation(): Array<{ type: string; role: string; content: string }> {
     const input: Array<{ type: string; role: string; content: string }> = [];
     for (let i = 0; i < 7; i++) {
-        input.push({ type: "message", role: i % 2 === 0 ? "user" : "assistant", content: `Message ${i} of the working session. ${i === 1 ? "SENTINEL_FOLD_GONE " : ""}` + `WORK_${i}_content_`.repeat(290) });
+        input.push({ type: "message", role: i % 2 === 0 ? "user" : "assistant", content: `Message ${i} of the working session. ${i === 1 ? "SentinelFoldGone " : ""}` + `WORK_${i}_content_`.repeat(290) });
     }
     return input;
 }
@@ -989,7 +989,7 @@ async function setupCodexCompressedSession(h: { bodies: string[]; url: string },
     const s = listSessions().find((x) => x.meta.label === CODEX_CONV_645);
     assert.ok(s, "session exists");
     assert.ok((s!.state.blocks ?? []).some((b) => b.active), "setup created an active block");
-    assert.ok(h.bodies[0]!.includes("SENTINEL_FOLD_GONE"), "setup forwarded the unfolded head (sentinel present)");
+    assert.ok(h.bodies[0]!.includes("SentinelFoldGone"), "setup forwarded the unfolded head (sentinel present)");
     return h.bodies.length;
 }
 
@@ -1004,7 +1004,7 @@ test("#645/#660: codex UA client (responses wire) reports folded usage verbatim"
         assert.equal(r2.status, 200);
         const raw = await r2.text();
         assert.equal(h.bodies.length, afterSetup + 1, "post-fold turn forwarded to upstream exactly once");
-        assert.ok(!h.bodies[h.bodies.length - 1]!.includes("SENTINEL_FOLD_GONE"), "post-fold upstream body must not carry the folded head content");
+        assert.ok(!h.bodies[h.bodies.length - 1]!.includes("SentinelFoldGone"), "post-fold upstream body must not carry the folded head content");
         assert.equal(completedUsageOf(raw).input_tokens, 1000, "codex (UA) must report the folded request's own provider-measured usage — no baseline backfill (#645/#660)");
     });
 });

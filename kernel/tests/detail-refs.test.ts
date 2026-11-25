@@ -172,3 +172,11 @@ test("extractDetails stays linear on a long unbroken run (preflight 420K filler 
   assert.ok(ms < 5000, `took ${ms.toFixed(0)}ms`);
   assert.deepEqual(extractDetails('{"url":"https://x.io/a","f":"src/a.ts:3","k":"DB_PORT=5432"}'), ["https://x.io/a", "src/a.ts:3", "DB_PORT=5432"]);
 });
+
+test("DETAIL REFS never push a summary past the length cap, and skip bili's own ref tags", () => {
+  const out = appendDetailRefsSection("short body", ["DB_PORT=5432", "src/a.ts:3", "https://x.io/a"], 200);
+  assert.ok(out.length <= 200, `got ${out.length}`);
+  assert.ok(out.startsWith("short body"));
+  assert.equal(appendDetailRefsSection("short body", ["DB_PORT=5432"], 20), "short body");
+  assert.deepEqual(extractDetails('\x3cacp tokens="756" type="text"\x3em00001\x3c/acp\x3e\nhello', true), []);
+});

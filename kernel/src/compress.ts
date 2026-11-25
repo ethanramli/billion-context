@@ -338,7 +338,7 @@ function applyRefolds(input: {
     return {
       ...block,
       summary: appendMediaRefsSection(
-        appendDetailRefsSection(input.spec.summary, details),
+        appendDetailRefsSection(input.spec.summary, details, input.spec.summaryMaxChars ?? input.config.compress.maxSummaryLength),
         carriedRefs,
       ),
       topic: input.spec.topic ?? block.topic,
@@ -2014,6 +2014,7 @@ function applySingleRange(input: SingleRangeInput): SingleRangeOutcome {
           consumedBlockIds.map((id) => blockById(input.state, id)),
           foldMediaRefs,
         ),
+        input.spec.summaryMaxChars ?? input.config.compress.maxSummaryLength,
       ),
       foldMediaRefs,
     ),

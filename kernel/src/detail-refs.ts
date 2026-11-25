@@ -26,13 +26,15 @@ const PATTERNS: RegExp[] = [
 const USER_NUMBER = /\b\d{3,}\b/g;
 const MAX_LEN = 120;
 const TOKEN = /[^\s"'`,;()[\]{}<>]{1,200}/g;
+// bili's own per-message ref tags (tokens="756", time="2026-…") are not details.
+const ACP_TAG = new RegExp("\x3cacp [^>]*>[^\x3c]*\x3c\/acp>", "g");
 
 export function extractDetails(text: string, isUser = false): string[] {
   const hits: { at: number; v: string }[] = [];
   const patterns = isUser ? [...PATTERNS, USER_NUMBER] : PATTERNS;
   // Match per bounded token: the path and KEY=value patterns backtrack
   // quadratically over one long unbroken run (a 400K-char filler took minutes).
-  for (const tok of text.matchAll(TOKEN))
+  for (const tok of text.replace(ACP_TAG, " ").matchAll(TOKEN))
     for (const re of patterns)
       for (const m of tok[0].matchAll(re)) {
         const v = m[0].replace(/[.:;)]+$/, "");
@@ -108,10 +110,13 @@ export function collectDetailRefs(
 }
 
 /** Replace any existing DETAIL REFS section (incl. a model-copied twin). */
-export function appendDetailRefsSection(summary: string, refs: readonly string[]): string {
+export function appendDetailRefsSection(summary: string, refs: readonly string[], maxChars = 0): string {
   const stripped = stripDetailRefsSection(summary);
-  if (refs.length === 0) return stripped === summary ? summary : stripped.replace(/\n+$/, "");
   const base = stripped.replace(/\n+$/, "");
-  const section = `${DETAIL_REFS_MARKER}\n${refs.join(", ")}`;
-  return base ? `${base}\n\n${section}` : section;
+  // Never push a summary past the compress length cap: drop the lowest-ranked refs first.
+  const kept = [...refs];
+  const build = () => (base ? `${base}\n\n` : "") + `${DETAIL_REFS_MARKER}\n${kept.join(", ")}`;
+  while (kept.length > 0 && maxChars > 0 && build().length > maxChars) kept.pop();
+  if (kept.length === 0) return stripped === summary ? summary : base;
+  return build();
 }
