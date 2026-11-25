@@ -21,6 +21,7 @@ import {
     type ProxyInstanceFile as InstanceFile,
 } from "../src/instance.ts";
 import { resolveNonHttpProviders } from "../src/config.js";
+import { AIDER_BASE_URL_ENVS } from "../src/client-config.js";
 import {
     LAUNCHER_DEFAULT_HOST,
     findLiveAttachableInstance,
@@ -7254,7 +7255,9 @@ async function runAiderLaunch(
         delete process.env[k];
     }
     const savedOverrides: [string, string | undefined][] = [];
-    for (const [k, v] of Object.entries(envOverrides)) {
+    // A base URL inherited from the host shell (e.g. bili's own Claude lane) declares a host and skews the defaults under test.
+    const baseUrlClears = Object.fromEntries(AIDER_BASE_URL_ENVS.map((k) => [k, undefined]));
+    for (const [k, v] of Object.entries({ ...baseUrlClears, ...envOverrides })) {
         savedOverrides.push([k, process.env[k]]);
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
