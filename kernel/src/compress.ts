@@ -43,6 +43,7 @@ import {
   collectFoldMediaRefs,
   parseMediaRefsSection,
 } from "./media-refs.js";
+import { appendDetailRefsSection, collectDetailRefs } from "./detail-refs.js";
 import { evaluateRefold, type RefoldDecision } from "./refold.js";
 import {
   computeProtectedRefs,
@@ -333,9 +334,13 @@ function applyRefolds(input: {
     const carriedRefs = parseMediaRefsSection(block.summary).map(
       scrubLoneSurrogates,
     );
+    const details = collectDetailRefs(input.spec.summary, block.tier, [], [block], carriedRefs);
     return {
       ...block,
-      summary: appendMediaRefsSection(input.spec.summary, carriedRefs),
+      summary: appendMediaRefsSection(
+        appendDetailRefsSection(input.spec.summary, details),
+        carriedRefs,
+      ),
       topic: input.spec.topic ?? block.topic,
       runId: input.runId,
       restoredInline: false,
@@ -1999,7 +2004,19 @@ function applySingleRange(input: SingleRangeInput): SingleRangeOutcome {
     runId: input.runId,
     tier: outputTier,
     topic: input.spec.topic,
-    summary: appendMediaRefsSection(input.spec.summary, foldMediaRefs),
+    summary: appendMediaRefsSection(
+      appendDetailRefsSection(
+        input.spec.summary,
+        collectDetailRefs(
+          input.spec.summary,
+          outputTier,
+          filteredIds.map((id) => input.messages.find((entry) => entry.id === id)),
+          consumedBlockIds.map((id) => blockById(input.state, id)),
+          foldMediaRefs,
+        ),
+      ),
+      foldMediaRefs,
+    ),
     directMessageIds: filteredIds,
     effectiveMessageIds: [...effectiveMessageIds],
     directBlockIds: [...consumedBlockIds],

@@ -84,7 +84,7 @@ export async function applyConfiguredCompression(input: unknown, ctx: RewriteCtx
     const source = messages.map((message) => ({ ...message, text:
         `[${state.messageRefs.byRaw[message.id] ?? message.id}] ${message.text ?? ""}` }));
     for (const [index, range] of parsed.ranges.entries()) {
-        const blocks = preview.state.blocks.filter((candidate) => candidate.summary === probes[index].summary
+        const blocks = preview.state.blocks.filter((candidate) => candidate.summary.startsWith(probes[index].summary)
             && before.get(candidate.blockId)?.summary !== candidate.summary);
         if (blocks.length === 0) continue;
         hasProbeChanges = true;
