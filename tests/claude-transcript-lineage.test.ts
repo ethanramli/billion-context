@@ -17,6 +17,7 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { _resetPluginStateForTest } from "../src/plugin.ts";
 import { listSessions, detectUnannouncedHistoryRewrite, getSession, REF_FLOOR_RAW_ID, reserveRefsThrough } from "../src/session.ts";
 import { claudeTranscriptParent, resolveClaudeTranscriptLineage } from "../src/claude-transcript-lineage.ts";
+import { SYMLINK_SKIP } from "./symlink-support.ts";
 
 /**
  * Explicit Claude Code resume lineage (transcript forkedFrom).
@@ -86,7 +87,7 @@ test("transcript lookup: same id naming different parents in two projects is amb
     assert.deepEqual(claudeTranscriptParent(child, [cfg]), { kind: "none", reason: "ambiguous" });
 });
 
-test("transcript lookup: a symlink escaping the projects root is not followed", () => {
+test("transcript lookup: a symlink escaping the projects root is not followed", { skip: SYMLINK_SKIP }, () => {
     const cfg = mkConfigDir();
     const outside = mkConfigDir();
     const child = randomUUID();

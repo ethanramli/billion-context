@@ -21,6 +21,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import * as tar from "tar";
+import { SYMLINK_SKIP } from "./symlink-support.ts";
 
 const { installViaTarball, readDiskVersion } = await import("../src/update.ts");
 
@@ -55,7 +56,7 @@ function makeTgz(root: string, version: string): Buffer {
     return readFileSync(tgzPath);
 }
 
-test("in-place update over an npm-layout install with a relative .bin symlink succeeds twice in a row (gate Lane X regression)", { timeout: 60_000 }, async (t) => {
+test("in-place update over an npm-layout install with a relative .bin symlink succeeds twice in a row (gate Lane X regression)", { timeout: 60_000, skip: SYMLINK_SKIP }, async (t) => {
     const root = mkdtempSync(path.join(tmpdir(), "bc-inplace-symlink-"));
     const prevXdg = process.env.XDG_CACHE_HOME;
     const originalFetch = globalThis.fetch;
@@ -88,7 +89,7 @@ test("in-place update over an npm-layout install with a relative .bin symlink su
     assert.equal(readFileSync(path.join(installDir, "dist", "index.js"), "utf8"), "export const loaded = '3.0.0';\n");
 });
 
-test("corrupt artifact rolls back to the previous npm-layout copy (merge-copy backup path)", { timeout: 60_000 }, async (t) => {
+test("corrupt artifact rolls back to the previous npm-layout copy (merge-copy backup path)", { timeout: 60_000, skip: SYMLINK_SKIP }, async (t) => {
     const root = mkdtempSync(path.join(tmpdir(), "bc-inplace-rollback-"));
     const prevXdg = process.env.XDG_CACHE_HOME;
     const originalFetch = globalThis.fetch;

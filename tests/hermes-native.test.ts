@@ -390,10 +390,14 @@ def clean_node_bin():
     # global install puts its \`bili\` symlink next to \`node\` on the standard npm layout.
     d = os.path.join(BASE, "cleanbin")
     os.makedirs(d, exist_ok=True)
-    node = os.path.join(d, "node")
+    node = os.path.join(d, "node.exe" if os.name == "nt" else "node")
     if os.path.lexists(node):
         os.remove(node)
-    os.symlink(os.environ["BC_NODE"], node)
+    try:
+        os.symlink(os.environ["BC_NODE"], node)
+    except OSError:
+        # Windows without Developer Mode cannot symlink (WinError 1314); a hard link needs no privilege.
+        os.link(os.environ["BC_NODE"], node)
     return d
 
 # --- #2905 instance-record fixtures (identity fields discovery now checks) ---

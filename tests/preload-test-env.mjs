@@ -29,6 +29,10 @@ process.env.BILI_SESSIONS_DIR = path.join(root, "sessions");
 // both un-shadows those fixtures and drops a developer's ambient pin, leaving
 // the XDG_CONFIG_HOME root below as the sole config authority.
 delete process.env.BILI_CONFIG_FILE;
+// Running the suite from inside Claude Code inherits its session id, which
+// src/mcp.ts prefers over a fixture's BILI_CONVERSATION_ID (mcp stdio shell
+// tests then bind the wrong conversation). Tests that need it set it themselves.
+delete process.env.CLAUDE_CODE_SESSION_ID;
 process.env.XDG_DATA_HOME = path.join(root, "data");
 process.env.XDG_STATE_HOME = path.join(root, "state");
 process.env.XDG_CACHE_HOME = path.join(root, "cache");

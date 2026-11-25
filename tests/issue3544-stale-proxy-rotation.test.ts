@@ -118,22 +118,26 @@ async function runBringUp(t: BringUpCase) {
         spawnCalls += 1;
         return makeFakeChild(CHILD_PID);
     };
+    const health = async (origin: string) => {
+        if (origin !== staleOrigin || staleDead) return { ok: false };
+        const info: { ok: boolean; instanceId: string; pid: number; watchdog: { armed: boolean }; version?: string } = {
+            ok: true,
+            instanceId: "old-instance",
+            pid: process.pid,
+            watchdog: { armed: t.armed ?? true },
+        };
+        if (t.healthVersion !== undefined) info.version = t.healthVersion;
+        return info;
+    };
     const handle = await ensureProxyRunning(
         // parentPid ≠ process.pid ⇒ owner heartbeat stays inert in these units.
         { host: "127.0.0.1", port: 18787, passthrough: false, debug: false, lane: "dsh", parentPid: 999_999 },
         {
             fetchImpl: async (url) => ({ ok: url.startsWith(ORIGIN) }),
-            fetchHealthInfo: async (origin) => {
-                if (origin !== staleOrigin || staleDead) return { ok: false };
-                const info: { ok: boolean; instanceId: string; pid: number; watchdog: { armed: boolean }; version?: string } = {
-                    ok: true,
-                    instanceId: "old-instance",
-                    pid: process.pid,
-                    watchdog: { armed: t.armed ?? true },
-                };
-                if (t.healthVersion !== undefined) info.version = t.healthVersion;
-                return info;
-            },
+            fetchHealthInfo: health,
+            // the rotation drain-wait polls on a fresh connection; without this it
+            // probes the REAL 127.0.0.1:18787 (a dev's live bili answers there).
+            fetchHealthInfoNoReuse: health,
             spawnImpl,
             now: clock.now,
             sleep: clock.sleep,

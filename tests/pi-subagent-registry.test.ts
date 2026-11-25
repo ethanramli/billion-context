@@ -21,6 +21,7 @@ import {
     type SubagentSelfRegState,
 } from "../src/agent/pi-subagent-registry.ts";
 import { createBiliPlugin } from "../src/agent/pi.ts";
+import { SYMLINK_SKIP } from "./symlink-support.ts";
 
 const REGISTRY_KEY = Symbol.for("pi-subagents.required-child-extensions.v1");
 type GlobalWithRegistry = Record<symbol, unknown>;
@@ -220,7 +221,7 @@ test("#2185: dispose removes only our own entry (identity-checked)", () => {
     }
 });
 
-test("#2185: symlinked entry path is canonicalized to its realpath target", () => {
+test("#2185: symlinked entry path is canonicalized to its realpath target", { skip: SYMLINK_SKIP }, () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-sar-"));
     const sid = uniqueSid();
     try {
