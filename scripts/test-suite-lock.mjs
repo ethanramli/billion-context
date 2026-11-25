@@ -236,7 +236,9 @@ export function realSuiteArgs() {
         "--import", "./tests/preload-test-env.mjs",
         "--import", "tsx",
         "--test",
-        ...listTestFiles(),
+        // 1400+ explicit paths overflow Windows' ~32K command line (spawn
+        // ENAMETOOLONG); Node >= 21 expands the same top-level glob itself.
+        ...(Number(process.versions.node.split(".")[0]) >= 21 ? ["tests/*.test.ts"] : listTestFiles()),
     ];
 }
 
