@@ -1,4 +1,5 @@
 import { parseBlockIdArg } from "./decompress.js";
+import { appendDetailRefsSection, collectDetailRefs } from "./detail-refs.js";
 import type { CompressionState } from "./types.js";
 
 /** #5765: per-id outcome of a retire/restore/rewrite operation.
@@ -103,10 +104,12 @@ export function rewriteBlockSummary(
   const target = resolveActiveBlock(state, raw);
   if ("error" in target) return { ok: false, id: String(raw).trim(), reason: target.error };
   const block = state.blocks.find((b) => b.blockId === target.blockId)!;
-  const next = typeof newSummary === "string" ? newSummary.trim() : "";
-  if (!next) {
+  const body = typeof newSummary === "string" ? newSummary.trim() : "";
+  if (!body) {
     return { ok: false, id: block.blockId, reason: "summary must be non-empty text" };
   }
+  // Carry the values the old summary still held (incl. its DETAIL REFS) that the rewrite drops.
+  const next = appendDetailRefsSection(body, collectDetailRefs(body, block.tier, [], [block]));
   if (next === block.summary.trim()) {
     return { ok: false, id: block.blockId, reason: "new summary is identical to the current one — nothing to do" };
   }

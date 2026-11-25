@@ -8,6 +8,7 @@ import {
 } from "../src/detail-refs.js";
 import { assignRefs } from "../src/refs.js";
 import { createCore } from "../src/compress.js";
+import { rewriteBlockSummary } from "../src/block-ops.js";
 import { createInitialState } from "../src/state.js";
 import type { Config, CoreMessage } from "../src/types.js";
 
@@ -139,4 +140,27 @@ test("a needle dropped at tier 1 survives a block merge whose summary also drops
   const kept = detailsOf(final.summary);
   for (const v of ["DB_HOST=10.4.2.17", "v14.9.0", "tests/sync.test.ts:88"])
     assert.ok(kept.includes(v), `merge lost ${v}: ${JSON.stringify(kept)}`);
+});
+
+test("acp_rewrite keeps the DETAIL REFS the old summary carried; same body is a no-op", () => {
+  const core = createCore();
+  const state = createInitialState();
+  const messages = [
+    msg("u1", "user", "the prod db is at DB_HOST=10.4.2.17, use v14.9.0"),
+    msg("a1", "assistant", "noted"),
+  ];
+  state.messageRefs = assignRefs(messages, { existing: state.messageRefs, nextIndex: 1 }).map;
+  const r = core.applyCompression({
+    ranges: [{ startRef: "m00001", endRef: "m00002", summary: "user gave prod db details", topic: "a" }],
+    messages,
+    state,
+    config: config(),
+  });
+  const id = r.state.blocks[0]!.blockId;
+  const same = rewriteBlockSummary(r.state, id, "user gave prod db details");
+  assert.equal(same.ok, false, "rewriting the body alone is identical once the section is carried");
+
+  const ok = rewriteBlockSummary(r.state, id, "prod db details given (v14.9.0)");
+  assert.equal(ok.ok, true);
+  assert.deepEqual(detailsOf(r.state.blocks[0]!.summary), ["DB_HOST=10.4.2.17"], "dropped value carried, value now in body not repeated");
 });
