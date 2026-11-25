@@ -3679,7 +3679,9 @@ export function opencodeMajorVersion(command: string): number {
     if (hit !== undefined) return hit;
     let major = 1;
     try {
-        const out = execFileSync(command, ["--version"], { timeout: 5000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+        // Spawned like runClient does: execFileSync on a Windows .cmd shim is EINVAL.
+        const plan = planClientSpawn(command, ["--version"], process.env);
+        const out = spawnSync(plan.command, plan.args, { timeout: 5000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsVerbatimArguments: plan.windowsVerbatimArguments, windowsHide: true }).stdout ?? "";
         const parsed = parseOpencodeMajor(out);
         if (parsed !== undefined) major = parsed;
     } catch {}

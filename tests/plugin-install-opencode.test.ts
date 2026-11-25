@@ -478,6 +478,10 @@ test("#6816 install re-pins a stale bili baseURL port to the live lane port", (t
 test("#6816 install on a 1.x host does not write the provider entry", (t) => {
     // 1.x has no built-in Claude Agent provider — the entry would be dead config.
     const { file } = withOcConfig(t, {});
+    // Pin a missing binary: the probe then falls back to 1.x even on a machine with a real 2.x opencode.
+    const prevBin = process.env.BILI_CLIENT_BIN;
+    process.env.BILI_CLIENT_BIN = path.join(path.dirname(file), "no-such-opencode");
+    t.after(() => { if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN; else process.env.BILI_CLIENT_BIN = prevBin; });
     const out = pluginInstall("opencode");
     assert.match(out, /claude-agent baseURL skipped/);
     const cfg = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
@@ -511,4 +515,15 @@ test("#6816 remove leaves a foreign claude-agent baseURL in place", (t) => {
     const out = pluginRemove("opencode");
     assert.equal(claudeAgentBaseUrl(read()), foreign, "foreign baseURL is the user's, not ours to remove");
     assert.doesNotMatch(out, /claude-agent baseURL removed/);
+});
+
+test("applyOpencodePluginEntry: 2.x host strips our 1.x `plugin`-key entry too (a 1.x-era install upgraded to 2.x)", () => {
+    const args = entryArgs(NPM_ROOT, tempDir("bili-oc-crosskey-"));
+    args.data.plugin = [OPENCODE_NPM_ENTRY];
+    applyOpencodePluginEntry({ ...args, key: "plugins" });
+    assert.deepEqual(args.data.plugins, [args.shimDir]);
+    assert.equal("plugin" in args.data, false);
+    args.data.plugin = ["other-pkg", OPENCODE_NPM_ENTRY];
+    applyOpencodePluginEntry({ ...args, key: "plugins" });
+    assert.deepEqual(args.data.plugin, ["other-pkg"]);
 });

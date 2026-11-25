@@ -1203,7 +1203,9 @@ const ocMajorCache = new Map<string, number>();
 /** Host major version via `<command> --version` (probe failure → 1). Same
  *  contract as the launcher's probe; honors the BILI_CLIENT_BIN override. */
 export function detectOpencodeMajor(): number {
-    const command = process.env.BILI_CLIENT_BIN?.trim() || "opencode";
+    // Windows: a bare `opencode` never spawns (Node ignores PATHEXT) → probe
+    // failed → 2.x hosts got the 1.x bare-name entry, which 2.x cannot load.
+    const command = resolveClaudeCli(process.env.BILI_CLIENT_BIN?.trim() || "opencode");
     const hit = ocMajorCache.get(command);
     if (hit !== undefined) return hit;
     let major = 1;
@@ -1441,6 +1443,20 @@ export function applyOpencodePluginEntry(args: { data: Record<string, unknown>; 
         const idx = path.join(shimDir, "index.js");
         const want = `export { default } from ${JSON.stringify(agentJs)};\n`;
         if (!fs.existsSync(idx) || fs.readFileSync(idx, "utf8") !== want) fs.writeFileSync(idx, want);
+    }
+    // A 1.x-era entry under the other key survives a 2.x upgrade and fails to
+    // load there: strip ours from it (drop the key once it is empty).
+    const other = key === "plugin" ? "plugins" : "plugin";
+    const otherRaw = data[other];
+    if (Array.isArray(otherRaw) && otherRaw.some(isOurs)) {
+        const rest = otherRaw.filter((x) => !isOurs(x));
+        if (rest.length > 0) data[other] = rest; else delete data[other];
+        touched.add(other);
+    } else if (otherRaw !== null && typeof otherRaw === "object" && !Array.isArray(otherRaw) && Object.keys(otherRaw).some(isOurs)) {
+        const map = otherRaw as Record<string, unknown>;
+        for (const k of Object.keys(map)) if (isOurs(k)) delete map[k];
+        if (Object.keys(map).length === 0) delete data[other];
+        touched.add(other);
     }
     // Exactly our one entry, already the right form — nothing to migrate:
     // leave the key (and the file) untouched.
